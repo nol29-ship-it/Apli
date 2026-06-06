@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="YT Audio">
+<meta name="theme-color" content="#080810">
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'><rect width='180' height='180' rx='40' fill='%23080810'/><circle cx='90' cy='90' r='55' fill='none' stroke='%23c8a96e' stroke-width='6'/><polygon points='75,67 75,113 116,90' fill='%23c8a96e'/></svg>">
+<title>YT Audio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=DM+Mono:wght@300;400&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+:root {
+  --bg: #080810;
+  --bg2: #0e0e18;
+  --card: #12121e;
+  --border: #1e1e30;
+  --border2: #2a2a40;
+  --gold: #c8a96e;
+  --gold2: #e8d5a8;
+  --gold-dim: rgba(200,169,110,0.12);
+  --gold-glow: rgba(200,169,110,0.25);
+  --text: #f0f0f8;
+  --muted: #55556a;
+  --muted2: #888899;
+  --green: #4ade80;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bot: env(safe-area-inset-bottom, 0px);
+}
+
+html { height: 100%; background: var(--bg); }
+
+body {
+  min-height: 100%;
+  height: 100svh;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'DM Mono', monospace;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+  padding-top: var(--safe-top);
+  padding-bottom: var(--safe-bot);
+}
+
+/* Ambient blobs */
+.blob {
+  position: fixed;
+  border-radius: 50%;
+  filter: blur(80px);
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  transition: opacity 2s ease;
+}
+.blob-1 { width: 300px; height: 300px; top: -80px; left: -80px; background: rgba(200,169,110,0.07); }
+.blob-2 { width: 250px; height: 250px; bottom: 0; right: -60px; background: rgba(100,80,200,0.06); }
+.blob.visible { opacity: 1; }
+
+/* Grain */
+body::after {
+  content: '';
+  position: fixed; inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
+  background-size: 256px 256px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ─── SCREENS ─── */
+.screen {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  padding: 28px 24px;
+  padding-top: calc(var(--safe-top) + 28px);
+  padding-bottom: calc(var(--safe-bot) + 28px);
+  z-index: 1;
+  transition: opacity 0.4s ease, transform 0.4s ease;
+}
+
+.screen.hidden {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(20px);
+}
+
+/* ─── HOME SCREEN ─── */
+#homeScreen {
+  gap: 36px;
+}
+
+.logo-area { text-align: center; }
+
+.logo-ring {
+  width: 88px; height: 88px;
+  border-radius: 50%;
+  border: 2px solid var(--gold);
+  display: flex; align-items: center; justify-content: center;
+  margin: 0 auto 20px;
+  position: relative;
+  box-shadow: 0 0 40px var(--gold-glow), inset 0 0 20px rgba(200,169,110,0.05);
+  animation: ringPulse 3s ease-in-out infinite;
+}
+
+@keyframes ringPulse {
+  0%,100% { box-shadow: 0 0 30px var(--gold-glow), inset 0 0 20px rgba(200,169,110,0.05); }
+  50% { box-shadow: 0 0 55px rgba(200,169,110,0.3), inset 0 0 20px rgba(200,169,110,0.08); }
+}
+
+.logo-ring svg { width: 36px; height: 36px; }
+
+.logo-area h1 {
+  font-family: 'Syne', sans-serif;
+  font-weight: 800;
+  font-size: 2.4rem;
+  letter-spacing: -0.04em;
+  background: linear-gradient(135deg, var(--gold2) 0%, var(--gold) 60%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  line-height: 1;
+}
+
+.logo-area p {
+  font-size: 0.62rem;
+  letter-spacing: 0.22em;
+  color: var(--muted2);
+  margin-top: 8px;
+  text-transform: uppercase;
+}
+
+/* Input zone */
+.input-zone { width: 100%; max-width: 360px; display: flex; flex-direction: column; gap: 14px; }
+
+.field-label {
+  font-size: 0.58rem;
+  letter-spacing: 0.2em;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+
+.field-wrap {
+  position: relative;
+  display: flex;
+  background: var(--card);
+  border: 1px solid var(--border2);
+  border-radius: 16px;
+  overflow: hidden;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.field-wrap:focus-within {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 4px var(--gold-dim);
+}
+
+.field-icon {
+  padding: 0 14px;
+  display: flex; align-items: center;
+  color: var(--muted);
+  font-size: 16px;
+  flex-shrink: 0;
+}
+
+input[type="text"] {
+  flex: 1;
+  background: transparent;
+  border: none;
+  padding: 15px 0;
+  font-family: 'DM Mono', monospace;
+  font-size: 0.78rem;
+  color: var(--text);
+  outline: none;
+  min-width: 0;
+}
+
+input[type="text"]::placeholder { color: var(--muted); }
+
+.btn-clear {
+  padding: 0 14px;
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 18px;
+  cursor: pointer;
+  display: none;
+  align-items: center;
+}
+
+.btn-clear.visible { display: flex; }
+
+.btn-main {
+  width: 100%;
+  background: linear-gradient(135deg, var(--gold) 0%, #a8892a 100%);
+  border: none;
+  border-radius: 16px;
+  padding: 17px;
+  font-family: 'Syne', sans-serif;
+  font-weight: 700;
+  font-size: 0.95rem;
+  letter-spacing: 0.05em;
+  color: #08080f;
+  cursor: pointer;
+  transition: transform 0.15s, box-shadow 0.15s;
+  box-shadow: 0 6px 28px var(--gold-glow);
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.btn-main:active { transform: scale(0.97); box-shadow: 0 2px 12px var(--gold-glow); }
+
+.error-line {
+  font-size: 0.62rem;
+  color: #ff7070;
+  letter-spacing: 0.05em;
+  padding-left: 4px;
+  display: none;
+}
+.error-line.show { display: block; }
+
+/* ─── PLAYER SCREEN ─── */
+#playerScreen {
+  justify-content: flex-start;
+  padding-top: calc(var(--safe-top) + 16px);
+  gap: 0;
+}
+
+.top-bar {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 0 20px;
+}
+
+.btn-back {
+  background: var(--card);
+  border: 1px solid var(--border2);
+  border-radius: 12px;
+  width: 42px; height: 42px;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  font-size: 18px;
+  color: var(--text);
+  transition: background 0.15s;
+}
+.btn-back:active { background: var(--border2); }
+
+.top-title {
+  font-size: 0.6rem;
+  letter-spacing: 0.2em;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+
+.live-badge {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 0.6rem;
+  letter-spacing: 0.12em;
+  color: var(--muted2);
+  text-transform: uppercase;
+}
+
+.live-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition: background 0.3s, box-shadow 0.3s;
+}
+
+.live-dot.on {
+  background: var(--green);
+  box-shadow: 0 0 10px rgba(74,222,128,0.6);
+  animation: livePulse 1.5s ease-in-out infinite;
+}
+
+@keyframes livePulse {
+  0%,100% { opacity:1; } 50% { opacity:0.35; }
+}
+
+/* Album art */
+.art-zone {
+  width: 100%;
+  aspect-ratio: 1;
+  max-height: 38vh;
+  position: relative;
+  border-radius: 24px;
+  overflow: hidden;
+  background: var(--card);
+  border: 1px solid var(--border2);
+  flex-shrink: 0;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+}
+
+.art-img {
+  width: 100%; height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: opacity 0.4s;
+  opacity: 0;
+}
+
+.art-img.loaded { opacity: 1; }
+
+.art-overlay {
+  position: absolute; inset: 0;
+  background: linear-gradient(to bottom, transparent 40%, rgba(8,8,16,0.7) 100%);
+}
+
+.art-placeholder {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 48px;
+  color: var(--muted);
+}
+
+/* Waveform bars on art */
+.art-bars {
+  position: absolute;
+  bottom: 14px; left: 14px;
+  display: flex; align-items: flex-end; gap: 3px;
+}
+
+.art-bar {
+  width: 3px; height: 4px;
+  border-radius: 2px;
+  background: rgba(200,169,110,0.6);
+  transition: height 0.1s;
+}
+
+.art-bars.playing .art-bar {
+  animation: artWave var(--d) ease-in-out infinite alternate;
+}
+
+.art-bar:nth-child(1){--d:0.38s}
+.art-bar:nth-child(2){--d:0.55s}
+.art-bar:nth-child(3){--d:0.44s}
+.art-bar:nth-child(4){--d:0.62s}
+.art-bar:nth-child(5){--d:0.48s}
+.art-bar:nth-child(6){--d:0.70s}
+
+@keyframes artWave {
+  from { height: 3px; }
+  to { height: 22px; }
+}
+
+/* Hidden YouTube player */
+.yt-hidden {
+  position: absolute;
+  width: 1px; height: 1px;
+  opacity: 0.01;
+  pointer-events: none;
+  overflow: hidden;
+  top: 0; left: 0;
+}
+
+/* Track info */
+.track-zone {
+  width: 100%;
+  padding: 20px 0 16px;
+  flex-shrink: 0;
+}
+
+.track-name {
+  font-family: 'Syne', sans-serif;
+  font-weight: 700;
+  font-size: 1.15rem;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.track-sub {
+  font-size: 0.62rem;
+  letter-spacing: 0.12em;
+  color: var(--muted2);
+  margin-top: 6px;
+  text-transform: uppercase;
+}
+
+/* Controls */
+.controls-zone {
+  width: 100%;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.ctrl-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+}
+
+.ctrl-btn {
+  background: var(--card);
+  border: 1px solid var(--border2);
+  border-radius: 50%;
+  width: 52px; height: 52px;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  font-size: 20px;
+  color: var(--text);
+  transition: transform 0.12s, background 0.12s;
+  -webkit-user-select: none;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.ctrl-btn:active { transform: scale(0.9); background: var(--border2); }
+
+.ctrl-btn.main {
+  width: 72px; height: 72px;
+  background: linear-gradient(135deg, var(--gold) 0%, #a8892a 100%);
+  border: none;
+  font-size: 28px;
+  color: #08080f;
+  box-shadow: 0 8px 32px var(--gold-glow);
+}
+
+.ctrl-btn.main:active {
+  transform: scale(0.93);
+  box-shadow: 0 4px 16px var(--gold-glow);
+}
+
+/* Volume */
+.vol-row {
+  display: flex; align-items: center; gap: 14px;
+}
+
+.vol-icon { font-size: 16px; color: var(--muted2); }
+
+input[type="range"] {
+  -webkit-appearance: none;
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--border2);
+  outline: none;
+  cursor: pointer;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 20px; height: 20px;
+  border-radius: 50%;
+  background: var(--gold);
+  box-shadow: 0 0 10px var(--gold-glow);
+  cursor: pointer;
+  transition: transform 0.1s;
+}
+
+input[type="range"]:active::-webkit-slider-thumb { transform: scale(1.2); }
+
+/* Background notice */
+.bg-notice {
+  margin-top: auto;
+  padding-top: 16px;
+  text-align: center;
+  font-size: 0.58rem;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  line-height: 1.7;
+}
+
+.bg-notice strong { color: var(--muted2); }
+
+/* Loading spinner */
+.spinner {
+  width: 28px; height: 28px;
+  border: 2px solid var(--border2);
+  border-top-color: var(--gold);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  display: none;
+}
+.spinner.show { display: block; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Install banner (iOS only) */
+.install-banner {
+  position: fixed;
+  bottom: calc(var(--safe-bot) + 16px);
+  left: 16px; right: 16px;
+  background: var(--card);
+  border: 1px solid var(--border2);
+  border-radius: 18px;
+  padding: 16px 18px;
+  display: flex; align-items: center; gap: 14px;
+  z-index: 100;
+  box-shadow: 0 -4px 40px rgba(0,0,0,0.5);
+  transform: translateY(20px);
+  opacity: 0;
+  transition: transform 0.4s ease, opacity 0.4s ease;
+  pointer-events: none;
+}
+
+.install-banner.show {
+  transform: translateY(0);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.install-icon { font-size: 28px; flex-shrink: 0; }
+
+.install-text { flex: 1; }
+.install-text strong {
+  font-family: 'Syne', sans-serif;
+  font-weight: 700;
+  font-size: 0.85rem;
+  color: var(--text);
+  display: block;
+  margin-bottom: 3px;
+}
+.install-text span {
+  font-size: 0.62rem;
+  color: var(--muted2);
+  letter-spacing: 0.04em;
+}
+
+.install-close {
+  background: var(--border2);
+  border: none;
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-family: 'DM Mono', monospace;
+  font-size: 0.62rem;
+  color: var(--muted2);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+</style>
+</head>
+<body>
+
+<div class="blob blob-1" id="blob1"></div>
+<div class="blob blob-2" id="blob2"></div>
+
+<!-- ═══ HOME ═══ -->
+<div class="screen" id="homeScreen">
+  <div class="logo-area">
+    <div class="logo-ring">
+      <svg viewBox="0 0 36 36" fill="none">
+        <circle cx="18" cy="18" r="16" stroke="#c8a96e" stroke-width="1.5"/>
+        <polygon points="14,11 14,25 27,18" fill="#c8a96e"/>
+      </svg>
+    </div>
+    <h1>YT Audio</h1>
+    <p>Musique en arrière-plan</p>
+  </div>
+
+  <div class="input-zone">
+    <div class="field-label">Lien YouTube</div>
+    <div class="field-wrap">
+      <div class="field-icon">▶</div>
+      <input type="text" id="urlInput" placeholder="youtube.com/watch?v=…" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inputmode="url">
+      <button class="btn-clear" id="btnClear" onclick="clearInput()">✕</button>
+    </div>
+    <div class="error-line" id="errorLine">Lien YouTube invalide</div>
+    <button class="btn-main" id="btnLoad" onclick="loadVideo()">
+      <span id="btnText">Lancer la musique</span>
+      <div class="spinner" id="spinner"></div>
+    </button>
+  </div>
+</div>
+
+<!-- ═══ PLAYER ═══ -->
+<div class="screen hidden" id="playerScreen">
+
+  <div class="top-bar">
+    <button class="btn-back" onclick="goHome()">←</button>
+    <div class="top-title">En lecture</div>
+    <div class="live-badge">
+      <div class="live-dot" id="liveDot"></div>
+      <span id="liveText">—</span>
+    </div>
+  </div>
+
+  <!-- Hidden YouTube iframe -->
+  <div class="yt-hidden" id="ytContainer"></div>
+
+  <!-- Art -->
+  <div class="art-zone">
+    <div class="art-placeholder" id="artPlaceholder">♪</div>
+    <img class="art-img" id="artImg" src="" alt="">
+    <div class="art-overlay"></div>
+    <div class="art-bars" id="artBars">
+      <div class="art-bar"></div><div class="art-bar"></div>
+      <div class="art-bar"></div><div class="art-bar"></div>
+      <div class="art-bar"></div><div class="art-bar"></div>
+    </div>
+  </div>
+
+  <!-- Track info -->
+  <div class="track-zone">
+    <div class="track-name" id="trackName">Chargement…</div>
+    <div class="track-sub" id="trackSub">YouTube Audio</div>
+  </div>
+
+  <!-- Controls -->
+  <div class="controls-zone">
+    <div class="ctrl-row">
+      <button class="ctrl-btn" onclick="seek(-10)" title="-10s">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/>
+          <text x="12" y="15" text-anchor="middle" font-size="5.5" font-family="monospace" fill="currentColor">10</text>
+        </svg>
+      </button>
+      <button class="ctrl-btn main" id="btnPlayPause" onclick="togglePlay()">⏸</button>
+      <button class="ctrl-btn" onclick="seek(10)" title="+10s">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 5V1l5 5-5 5V7c-3.31 0-6 2.69-6 6s2.69 6 6 6 6-2.69 6-6h2c0 4.42-3.58 8-8 8s-8-3.58-8-8 3.58-8 8-8z"/>
+          <text x="12" y="15" text-anchor="middle" font-size="5.5" font-family="monospace" fill="currentColor">10</text>
+        </svg>
+      </button>
+    </div>
+
+    <div class="vol-row">
+      <span class="vol-icon">🔈</span>
+      <input type="range" id="volSlider" min="0" max="100" value="85" oninput="setVol(this.value)">
+      <span class="vol-icon">🔊</span>
+    </div>
+  </div>
+
+  <div class="bg-notice">
+    <strong>Changer d'onglet</strong> — la musique continue.<br>
+    Sur iPhone : maintenir <strong>Safari actif</strong> en arrière-plan.
+  </div>
+
+</div>
+
+<!-- Install banner iOS -->
+<div class="install-banner" id="installBanner">
+  <div class="install-icon">📲</div>
+  <div class="install-text">
+    <strong>Installer l'app</strong>
+    <span>Appuie sur ⬆ puis "Ajouter à l'écran d'accueil"</span>
+  </div>
+  <button class="install-close" onclick="closeBanner()">OK</button>
+</div>
+
+<!-- YouTube IFrame API -->
+<script src="https://www.youtube.com/iframe_api"></script>
+<script>
+// ─── State ───
+let player = null;
+let isPlaying = false;
+let currentId = null;
+
+// ─── Utils ───
+function extractId(url) {
+  const url2 = url.trim();
+  const patterns = [
+    /[?&]v=([a-zA-Z0-9_-]{11})/,
+    /youtu\.be\/([a-zA-Z0-9_-]{11})/,
+    /\/embed\/([a-zA-Z0-9_-]{11})/,
+    /\/shorts\/([a-zA-Z0-9_-]{11})/,
+    /^([a-zA-Z0-9_-]{11})$/
+  ];
+  for (const p of patterns) {
+    const m = url2.match(p);
+    if (m) return m[1];
+  }
+  return null;
+}
+
+// ─── Input ───
+const urlInput = document.getElementById('urlInput');
+urlInput.addEventListener('input', () => {
+  document.getElementById('btnClear').classList.toggle('visible', urlInput.value.length > 0);
+  document.getElementById('errorLine').classList.remove('show');
+});
+urlInput.addEventListener('keydown', e => { if (e.key === 'Enter') loadVideo(); });
+
+function clearInput() {
+  urlInput.value = '';
+  document.getElementById('btnClear').classList.remove('visible');
+  urlInput.focus();
+}
+
+// ─── Load ───
+function loadVideo() {
+  const id = extractId(urlInput.value);
+  if (!id) {
+    document.getElementById('errorLine').classList.add('show');
+    return;
+  }
+  currentId = id;
+  showPlayer();
+  setLoading(true);
+
+  // Art
+  const img = document.getElementById('artImg');
+  img.src = `https://img.youtube.com/vi/${id}/maxresdefault.jpg`;
+  img.onload = () => img.classList.add('loaded');
+  img.onerror = () => {
+    img.src = `https://img.youtube.com/vi/${id}/mqdefault.jpg`;
+    img.onload = () => img.classList.add('loaded');
+  };
+
+  // Fetch title
+  fetchTitle(id);
+
+  // Blobs
+  document.getElementById('blob1').classList.add('visible');
+  document.getElementById('blob2').classList.add('visible');
+
+  // Player
+  if (player) {
+    player.loadVideoById(id);
+  } else {
+    document.getElementById('ytContainer').innerHTML = '<div id="ytPlayer"></div>';
+    player = new YT.Player('ytPlayer', {
+      videoId: id,
+      playerVars: { autoplay: 1, playsinline: 1, controls: 0, rel: 0, modestbranding: 1, iv_load_policy: 3 },
+      events: { onReady: onReady, onStateChange: onState }
+    });
+  }
+}
+
+function onReady(e) {
+  e.target.setVolume(85);
+  e.target.playVideo();
+}
+
+function onState(e) {
+  const s = e.data;
+  isPlaying = s === YT.PlayerState.PLAYING;
+  const paused = s === YT.PlayerState.PAUSED;
+  const buffering = s === YT.PlayerState.BUFFERING;
+
+  if (s === YT.PlayerState.PLAYING || paused) setLoading(false);
+
+  document.getElementById('btnPlayPause').textContent = isPlaying ? '⏸' : '▶';
+  document.getElementById('liveDot').className = 'live-dot' + (isPlaying ? ' on' : '');
+  document.getElementById('liveText').textContent = isPlaying ? 'Live' : (paused ? 'Pause' : (buffering ? '...' : '—'));
+  document.getElementById('artBars').className = 'art-bars' + (isPlaying ? ' playing' : '');
+  document.getElementById('artPlaceholder').style.display = 'none';
+}
+
+async function fetchTitle(id) {
+  try {
+    const r = await fetch(`https://noembed.com/embed?url=https://www.youtube.com/watch?v=${id}`);
+    const d = await r.json();
+    if (d.title) {
+      document.getElementById('trackName').textContent = d.title;
+      document.getElementById('trackSub').textContent = d.author_name || 'YouTube Audio';
+    }
+  } catch {
+    document.getElementById('trackName').textContent = '♪ Titre inconnu';
+  }
+}
+
+function setLoading(v) {
+  document.getElementById('btnText').style.display = v ? 'none' : '';
+  document.getElementById('spinner').className = 'spinner' + (v ? ' show' : '');
+  document.getElementById('btnLoad').disabled = v;
+}
+
+// ─── Controls ───
+function togglePlay() {
+  if (!player) return;
+  isPlaying ? player.pauseVideo() : player.playVideo();
+}
+
+function seek(s) {
+  if (!player) return;
+  player.seekTo((player.getCurrentTime() || 0) + s, true);
+}
+
+function setVol(v) {
+  if (player) player.setVolume(+v);
+}
+
+// ─── Navigation ───
+function showPlayer() {
+  document.getElementById('homeScreen').classList.add('hidden');
+  document.getElementById('playerScreen').classList.remove('hidden');
+}
+
+function goHome() {
+  document.getElementById('playerScreen').classList.add('hidden');
+  document.getElementById('homeScreen').classList.remove('hidden');
+}
+
+// ─── iOS Install Banner ───
+function isIOS() {
+  return /iPhone|iPad|iPod/.test(navigator.userAgent);
+}
+function isStandalone() {
+  return window.navigator.standalone === true;
+}
+
+function closeBanner() {
+  document.getElementById('installBanner').classList.remove('show');
+  localStorage.setItem('bannerDismissed', '1');
+}
+
+setTimeout(() => {
+  if (isIOS() && !isStandalone() && !localStorage.getItem('bannerDismissed')) {
+    document.getElementById('installBanner').classList.add('show');
+  }
+}, 2500);
+
+// ─── Service Worker ───
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+
+// ─── Wake Lock ───
+async function requestWakeLock() {
+  try {
+    if ('wakeLock' in navigator) {
+      await navigator.wakeLock.request('screen');
+    }
+  } catch(e) {}
+}
+requestWakeLock();
+
+// Keep audio active on iOS when switching tabs
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && player && isPlaying) {
+    // Re-trigger playback if needed
+    try { player.playVideo(); } catch(e) {}
+  }
+});
+</script>
+</body>
+</html>
